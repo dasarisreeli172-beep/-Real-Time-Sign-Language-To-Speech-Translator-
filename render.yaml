@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: signvoice-ai-translator
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: TTS_MODE
+        value: browser

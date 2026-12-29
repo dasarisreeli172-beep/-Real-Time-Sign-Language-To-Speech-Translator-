@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SignVoice AI — Real-Time Sign Language to Speech Translator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="navbar">
+    <div class="nav-container">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="logoGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#2563EB" />
+                <stop offset="100%" stop-color="#7C3AED" />
+              </linearGradient>
+            </defs>
+            <rect width="40" height="40" rx="12" fill="url(#logoGrad)" />
+            <path d="M13 24V15.5C13 14.67 13.67 14 14.5 14C15.33 14 16 14.67 16 15.5V21" stroke="white" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M16 19.5V12.5C16 11.67 16.67 11 17.5 11C18.33 11 19 11.67 19 12.5V20.5" stroke="white" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M19 20.5V13.5C19 12.67 19.67 12 20.5 12C21.33 12 22 12.67 22 13.5V21" stroke="white" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M22 21V15.5C22 14.67 22.67 14 23.5 14C24.33 14 25 14.67 25 15.5V24C25 27.31 22.31 30 19 30H18C14.69 30 12 27.31 12 24V22" stroke="white" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M28.5 15.5C29.8 17.1 30.5 19 30.5 21C30.5 23 29.8 24.9 28.5 26.5" stroke="#DDD6FE" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M31.5 13C33.4 15.3 34.5 18 34.5 21C34.5 24 33.4 26.7 31.5 29" stroke="#DDD6FE" stroke-width="2.2" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>SignVoice AI</h1>
+          <p>Real-Time Sign Language to Speech Translator</p>
+        </div>
+      </div>
+
+      <nav class="nav-actions">
+        <span id="modelStatusPill" class="status-pill status-loading">
+          <span class="dot"></span>
+          <span id="modelStatusText">Checking AI Model...</span>
+        </span>
+        <button id="openGuideBtn" class="btn btn-outline btn-sm" type="button">
+          Supported Signs
+        </button>
+        <a href="#instructionsSection" class="btn btn-ghost btn-sm">Instructions</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- Global Error / Status Banner -->
+    <div id="alertBanner" class="alert-banner hidden" role="alert">
+      <div class="alert-content">
+        <span class="alert-icon" id="alertIcon">!</span>
+        <span id="alertMessage"></span>
+      </div>
+      <button id="closeAlertBtn" class="alert-close" type="button" aria-label="Dismiss notification">&times;</button>
+    </div>
+
+    <!-- Primary Dashboard Workspace -->
+    <section class="dashboard-grid">
+      <!-- Left Column: Live Webcam & Hand Landmark Detection -->
+      <div class="card camera-card">
+        <div class="card-header">
+          <div>
+            <h2>Live Hand Detection</h2>
+            <p class="card-subtitle">MediaPipe 21-point single &amp; double-hand tracking</p>
+          </div>
+          <div class="camera-controls">
+            <button id="startCameraBtn" class="btn btn-primary" type="button">
+              <span class="btn-icon">&#9654;</span>
+              <span id="cameraBtnLabel">Start Camera</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="video-stage">
+          <video id="webcamVideo" autoplay playsinline muted></video>
+          <canvas id="landmarkCanvas"></canvas>
+
+          <!-- Overlay State When Camera Is Off -->
+          <div id="cameraPlaceholder" class="camera-placeholder">
+            <div class="placeholder-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M23 7l-7 5 7 5V7z" />
+                <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+              </svg>
+            </div>
+            <h3>Camera Ready</h3>
+            <p>Click <strong>Start Camera</strong> and grant browser webcam permission to begin real-time sign recognition.</p>
+          </div>
+
+          <!-- Top-Left Live Badges -->
+          <div class="stage-badges">
+            <span id="liveBadge" class="badge badge-idle">
+              <span class="pulse-dot"></span>
+              <span id="liveBadgeText">Camera Off</span>
+            </span>
+            <span id="handBadge" class="badge badge-neutral hidden">No Hand Detected</span>
+          </div>
+
+          <!-- Bottom Hold-to-Add / Gesture Command Progress Bar -->
+          <div id="holdProgressContainer" class="hold-progress-wrap hidden">
+            <div class="hold-progress-label">
+              <span id="holdProgressActionLabel">Hold sign steady to auto-add...</span>
+              <span id="holdProgressPct">0%</span>
+            </div>
+            <div class="hold-progress-track">
+              <div id="holdProgressBar" class="hold-progress-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="camera-footer">
+          <label class="toggle-control" title="Automatically add a sign when held steady for 1.2 seconds">
+            <input type="checkbox" id="autoAddToggle" checked />
+            <span class="toggle-slider"></span>
+            <span class="toggle-text">Auto-Add on Hold (1.2s)</span>
+          </label>
+          <label class="toggle-control" title="Hold the 3-finger SPEAK gesture for 1.2 seconds to read your sentence aloud">
+            <input type="checkbox" id="gestureSpeakToggle" checked />
+            <span class="toggle-slider"></span>
+            <span class="toggle-text">Gesture Speak (SPEAK)</span>
+          </label>
+          <label class="toggle-control" title="Mirror webcam preview horizontally">
+            <input type="checkbox" id="mirrorToggle" checked />
+            <span class="toggle-slider"></span>
+            <span class="toggle-text">Mirror View</span>
+          </label>
+          <span class="fps-readout" id="latencyReadout">Inference: -- ms</span>
+        </div>
+      </div>
+
+      <!-- Right Column: Prediction Output, Sentence Builder & Speech -->
+      <div class="right-column">
+        <!-- Recognized Sign & Confidence Card -->
+        <div class="card prediction-card">
+          <div class="card-header">
+            <div>
+              <h2>Recognized Sign</h2>
+              <p class="card-subtitle">Real-time ML classification &amp; OOD unknown rejection</p>
+            </div>
+            <span id="predictionStateTag" class="state-tag state-waiting">Waiting</span>
+          </div>
+
+          <div class="prediction-hero">
+            <div class="sign-display-box">
+              <span class="sign-caption">Current Prediction</span>
+              <div id="recognizedSignValue" class="sign-value">--</div>
+              <p id="signHintText" class="sign-hint">Start camera and show a hand sign inside the frame.</p>
+            </div>
+
+            <div class="confidence-box">
+              <div class="confidence-header">
+                <span>Prediction Confidence</span>
+                <strong id="confidenceValue">0%</strong>
+              </div>
+              <div class="confidence-track">
+                <div id="confidenceFill" class="confidence-fill" style="width: 0%"></div>
+              </div>
+              <div id="topCandidates" class="candidates-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sentence Builder & Speech Card -->
+        <div class="card translation-card">
+          <div class="card-header">
+            <div>
+              <h2>Translated Text &amp; Speech</h2>
+              <p class="card-subtitle">Combine recognized signs into sentences and speak aloud</p>
+            </div>
+            <span id="charCountBadge" class="count-badge">0 chars</span>
+          </div>
+
+          <div class="text-box-wrapper">
+            <textarea
+              id="translatedText"
+              class="translated-textarea"
+              rows="4"
+              placeholder="Recognized letters and words will appear here... You can also type or edit text directly."
+              aria-label="Translated sign language text"
+            ></textarea>
+          </div>
+
+          <!-- Sentence Control Buttons -->
+          <div class="button-row">
+            <button id="addWordBtn" class="btn btn-secondary" type="button" disabled>
+              + Add Word
+            </button>
+            <button id="spaceBtn" class="btn btn-outline" type="button">
+              Space
+            </button>
+            <button id="deleteBtn" class="btn btn-outline" type="button">
+              Delete
+            </button>
+            <button id="clearBtn" class="btn btn-danger-outline" type="button">
+              Clear
+            </button>
+          </div>
+
+          <!-- Speech Output Controls -->
+          <div class="speech-panel">
+            <div class="speech-buttons">
+              <button id="speakBtn" class="btn btn-accent" type="button">
+                <span class="btn-icon">&#128266;</span>
+                <span>Speak</span>
+              </button>
+              <button id="stopSpeechBtn" class="btn btn-stop" type="button" disabled>
+                <span class="btn-icon">&#9632;</span>
+                <span>Stop Speech</span>
+              </button>
+            </div>
+
+            <div class="speech-settings">
+              <label for="speechRateRange" class="rate-label">
+                Speed: <strong id="speechRateVal">165</strong> wpm
+              </label>
+              <input id="speechRateRange" type="range" min="110" max="240" step="5" value="165" />
+            </div>
+          </div>
+
+          <div id="speechStatusLine" class="speech-status">
+            Speech Engine: Ready (Python pyttsx3)
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Grid: User Instructions & Model Metrics -->
+    <section id="instructionsSection" class="info-grid">
+      <div class="card instructions-card">
+        <div class="card-header">
+          <div>
+            <h2>How to Use SignVoice AI</h2>
+            <p class="card-subtitle">Quick step-by-step guide for accurate sign recognition</p>
+          </div>
+        </div>
+        <ol class="instruction-steps">
+          <li>
+            <span class="step-num">1</span>
+            <div>
+              <strong>Enable Webcam</strong>
+              <p>Click <em>Start Camera</em> and allow webcam access in your browser. Ensure good front lighting.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-num">2</span>
+            <div>
+              <strong>Position Your Hand</strong>
+              <p>Hold one hand clearly inside the frame. MediaPipe draws 21 landmark joints when a hand is detected.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-num">3</span>
+            <div>
+              <strong>Build Sentences</strong>
+              <p>Hold a sign steady for 1.2s for <em>Auto-Add</em>, or click <em>Add Word</em>. Use <em>Space</em>, <em>Delete</em>, and <em>Clear</em> to edit.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-num">4</span>
+            <div>
+              <strong>Convert to Speech</strong>
+              <p>Click <em>Speak</em> or hold the <strong>SPEAK</strong> gesture (thumb, index &amp; middle extended for 1.2s) to hear your sentence aloud.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <div class="card metrics-card">
+        <div class="card-header">
+          <div>
+            <h2>ML Pipeline Overview</h2>
+            <p class="card-subtitle">Trained scikit-learn model performance</p>
+          </div>
+        </div>
+        <div class="metrics-grid" id="metricsGrid">
+          <div class="metric-tile">
+            <span class="metric-label">Accuracy</span>
+            <strong class="metric-value" id="metricAccuracy">--</strong>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Precision</span>
+            <strong class="metric-value" id="metricPrecision">--</strong>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Recall</span>
+            <strong class="metric-value" id="metricRecall">--</strong>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Supported Signs</span>
+            <strong class="metric-value" id="metricClasses">--</strong>
+          </div>
+        </div>
+        <p class="metrics-note" id="metricsModelNote">
+          Unknown or out-of-distribution hand poses are automatically rejected using confidence &amp; centroid distance thresholds.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Supported Signs Reference Modal -->
+  <div id="signsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="modalTitle">Supported Sign Vocabulary</h2>
+          <p class="card-subtitle">39 ASL signs: A–Z alphabet, common words, double-hand gestures &amp; SPEAK command</p>
+        </div>
+        <button id="closeGuideBtn" class="modal-close" type="button" aria-label="Close modal">&times;</button>
+      </div>
+      <div id="signsCatalogGrid" class="signs-catalog-grid"></div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
